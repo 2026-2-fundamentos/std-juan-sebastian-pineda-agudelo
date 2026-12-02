@@ -50,3 +50,15 @@ def clean_campaign_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     fecha = pd.to_datetime(
         {"year": 2022, "month": mes, "day": df["day"].astype(int)}
     )
+    campaign["last_contact_date"] = fecha.dt.strftime("%Y-%m-%d")
+
+    # ---------------- economics ----------------
+    economics = df[["client_id", "cons_price_idx", "euribor_three_months"]].copy()
+
+    # ---------------- salida ----------------
+    os.makedirs("submission", exist_ok=True)
+    client.to_csv("submission/client.csv", index=False)
+    campaign.to_csv("submission/campaign.csv", index=False)
+    economics.to_csv("submission/economics.csv", index=False)
+
+    return client, campaign, economics
