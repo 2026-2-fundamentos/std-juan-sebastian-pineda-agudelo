@@ -1,3 +1,6 @@
+import gzip
+
+
 def pregunta_03():
     """
     Sume los valores de la segunda columna (`value`) para cada letra de la
@@ -8,5 +11,17 @@ def pregunta_03():
 
         [("A", 53), ("B", 36), ("C", 27), ...]
     """
+    sumas = {}
 
-    raise NotImplementedError
+    with gzip.open("data/data.csv.gz", "rt", encoding="utf-8") as archivo:
+        for linea in archivo:
+            linea = linea.strip()
+            if not linea:
+                continue
+            sep = "\t" if "\t" in linea else ","
+            columnas = linea.split(sep)
+            letra = columnas[0]
+            valor = int(columnas[1])
+            sumas[letra] = sumas.get(letra, 0) + valor
+
+    return sorted(sumas.items())

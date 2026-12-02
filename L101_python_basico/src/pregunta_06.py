@@ -1,3 +1,6 @@
+import gzip
+
+
 def pregunta_06():
     """
     La quinta columna (`metrics`) contiene pares `clave:valor` separados por
@@ -12,5 +15,26 @@ def pregunta_06():
 
         [("aaa", 1, 9), ("bbb", 1, 9), ...]
     """
+    extremos = {}
 
-    raise NotImplementedError
+    with gzip.open("data/data.csv.gz", "rt", encoding="utf-8") as archivo:
+        for linea in archivo:
+            linea = linea.rstrip("\n")
+            if not linea.strip():
+                continue
+            columnas = linea.split("\t")
+            metrics = columnas[4]
+
+            for par in metrics.split(","):
+                clave, valor = par.split(":")
+                valor = int(valor)
+
+                if clave not in extremos:
+                    extremos[clave] = [valor, valor]
+                else:
+                    if valor < extremos[clave][0]:
+                        extremos[clave][0] = valor
+                    if valor > extremos[clave][1]:
+                        extremos[clave][1] = valor
+
+    return [(clave, mn, mx) for clave, (mn, mx) in sorted(extremos.items())]
