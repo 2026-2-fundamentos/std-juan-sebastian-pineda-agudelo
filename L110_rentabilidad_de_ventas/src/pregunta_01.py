@@ -1,13 +1,62 @@
+import gzip
 import os
 
 import pandas as pd
+
+
+def _leer_ordenes(ruta: str) -> pd.DataFrame:
+    with gzip.open(ruta, "rt", encoding="utf-8-sig") as f:
+        lineas = f.readlines()
+
+    inicio = next(
+        i for i, linea in enumerate(lineas)
+        if "Order ID" in linea and "Sales" in linea
+    )
+    encabezado = lineas[inicio]
+    sep = max([",", ";", "\t"], key=encabezado.count)
+
+    return pd.read_csv(ruta, sep=sep, skiprows=inicio, compression="gzip")
+
+
+def _a_numero(serie: pd.Series) -> pd.Series:
+    """Convierte texto como '$1,234.50', '1.234,50' o '29472,3789' en número."""
+    if pd.api.types.is_numeric_dtype(serie):
+        return serie.astype(float)
+
+    texto = (
+        serie.astype("string")
+        .str.strip()
+        .str.replace(r"[\$\s]", "", regex=True)
+    )
+    es_porcentaje = texto.str.endswith("%", na=False)
+    texto = texto.str.replace("%", "", regex=False)
+
+    # Decisión por columna: sin ningún punto, la coma es el decimal
+    hay_punto = texto.str.contains(".", regex=False, na=False).any()
+    hay_coma = texto.str.contains(",", regex=False, na=False).any()
+    if hay_coma and not hay_punto:
+        texto = texto.str.replace(",", ".", regex=False)
+    else:
+        texto = texto.str.replace(",", "", regex=False)
+
+    resultado = pd.to_numeric(texto, errors="coerce")
+    resultado = resultado.where(~es_porcentaje, resultado / 100)
+
+    malos = resultado.isna() & serie.notna()
+    if malos.any():
+        print(f"AVISO {serie.name}: no se pudo convertir", serie[malos].unique()[:10])
+    return resultado.astype(float)
 
 
 def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     (docstring original)
     """
-    df = pd.read_csv("data/superstore_orders.csv.gz")
+    df = _leer_ordenes("data/superstore_orders.csv.gz")
+    df.columns = [c.strip() for c in df.columns]
+
+    for col in ["Sales", "Profit", "Discount"]:
+        df[col] = _a_numero(df[col])
 
     df["loss"] = df["Profit"] < 0
     df["loss_amount"] = (-df["Profit"]).where(df["loss"], 0.0)
